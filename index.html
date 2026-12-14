@@ -16,6 +16,9 @@ input[type=range]{width:100%;margin:6px 0 10px;accent-color:#6686bd}
 #tip{font-size:14px;margin:10px 0}
 @media(max-width:760px){.lab{grid-template-columns:1fr}}
 </style>
+<section id="atlas"><h2>修圖風格圖鑑</h2>
+<nav id="looks"></nav><p id="recipe" aria-live="polite">選一種風格，看看同一個場景的光線與顏色怎麼變。</p></section>
+<style>#looks{display:grid;grid-template-columns:repeat(4,1fr)}#looks button{padding:6px;overflow:hidden}#looks canvas{width:100%;aspect-ratio:2.7;object-fit:cover;display:block;border-radius:6px;margin-bottom:5px}@media(max-width:550px){#looks{grid-template-columns:1fr 1fr}}</style>
 <section class="lab">
 <div><div class="frame"><canvas id="preview" width="1000" height="625"></canvas></div>
 <header><button id="pick">＋ 選自己的照片</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" id="file">
@@ -118,13 +121,42 @@ const params=[
 ['對比','往右拉會加大明暗差距。試試 +30，再看暗處的岩石還分得開嗎？'],
 ['飽和度','往左拉到 −100 會失去色彩。拉回 −20，看看海水還保留多少藍綠色。'],
 ['色溫','在「基本」的白平衡區往右偏暖、往左偏冷。盯著白牆看，比觀察天空更容易判斷色偏。']]
+const styles=[
+['日系清透',[22,-20,-18,-12],'適合窗光與白牆。提亮、降低對比，再稍微降溫。白牆若失去細節，先回收曝光。'],
+['美式暖調',[4,24,12,32],'適合夕陽街景。加強對比、往暖色推。人臉太橘時先降低色溫。'],
+['黑白光影',[7,40,-100,0],'適合有明顯光影的場景。去掉色彩後調高對比，觀察主角輪廓。想恢復色彩就把飽和度往右拉。'],
+['冷調街拍',[-10,32,-24,-33],'適合雨天和城市夜景。壓暗、降溫、減少雜色。如果暗部糊成一片，先降低對比。']]
+function thumbs(){
+styles.forEach(([name,v,info],i)=>{
+let b=$('looks').children[i],mini=b.querySelector('canvas')
+mini.getContext('2d').drawImage(canvas,0,0,350,130)
+let [e,c,s,t]=v
+mini.style.filter='brightness('+2**(e/50)+') contrast('+(1+c/100)+') saturate('+(1+s/100)+') url(#tone'+i+') grayscale('+Number(i===2)+')'
+})
+}
+buttons('looks',styles.map(a=>a[0]),-1,i=>{
+setValues(styles[i][1],i===2);selectLook(i);$('tip').textContent='先看原圖，再回到調整後。試著只改一個參數，觀察差異。'
+})
+function selectLook(i){
+Array.from($('looks').children).forEach((b,n)=>b.setAttribute('aria-pressed',n===i))
+$('recipe').textContent=i>=0?styles[i][2]:i===-2?'自訂調色 · 再點一次風格卡，就能回到預設值。':'點選風格套用設定，再試著微調下方滑桿。'
+}
+function tones(t){return [1+t*.002,0,0,0,0,0,1,0,0,0,0,0,1-t*.002,0,0,0,0,0,1,0].join(' ')}
+function initLooks(){
+styles.forEach((a,i)=>{
+let mini=document.createElement('canvas');mini.width=350;mini.height=130
+$('looks').children[i].prepend(mini)
+let filter=$('temp').cloneNode(true);filter.id='tone'+i;filter.firstElementChild.removeAttribute('id')
+filter.firstElementChild.setAttribute('values',tones(a[1][3]));$('temp').parentElement.append(filter)
+});thumbs()
+}
 let mono=false,original=false
 const sliders=params.map(([name,tip],i)=>{
 let row=document.createElement('label')
 row.innerHTML=name+'<output></output><input aria-label="'+name+'" type="range" min="-100" max="100" value="0">'
 let s=row.querySelector('input')
 s.onfocus=()=> $('tip').textContent=tip
-s.oninput=()=>{s.onfocus();original=false;apply()}
+s.oninput=()=>{s.onfocus();selectLook(-2);mono=false;original=false;apply()}
 $('controls').append(row);return s
 })
 function apply(){
@@ -136,7 +168,7 @@ canvas.style.filter=original?'none':'brightness('+2**(e/50)+') contrast('+(1+c/1
 $('matrix').setAttribute('values',[1+t*.002,0,0,0,0,0,1,0,0,0,0,0,1-t*.002,0,0,0,0,0,1,0].join(' '))
 }
 function setValues(vals,bw=false){mono=bw;original=false;sliders.forEach((s,i)=>s.value=vals[i]);apply()}
-$('reset').onclick=()=>{setValues([0,0,0,0]);sliders[0].onfocus()}
+$('reset').onclick=()=>{selectLook(-1);setValues([0,0,0,0]);sliders[0].onfocus()}
 $('before').onclick=()=>{original=!original;apply()}
 $('pick').onclick=()=>$('file').click()
 $('file').onchange=async e=>{
@@ -144,11 +176,11 @@ let f=e.target.files[0];if(!f)return
 try{
 let pic=await createImageBitmap(f),k=Math.min(1,1600/Math.max(pic.width,pic.height))
 canvas.width=Math.max(1,Math.round(pic.width*k));canvas.height=Math.max(1,Math.round(pic.height*k))
-ctx.drawImage(pic,0,0,canvas.width,canvas.height);pic.close()
+ctx.drawImage(pic,0,0,canvas.width,canvas.height);pic.close();thumbs()
 $('source').textContent=f.name+' · 僅在本機預覽，重新開啟後回到示範圖。'
 }catch{$('source').textContent='無法讀取，請改選 JPG 或 PNG。'}
 }
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="temp" color-interpolation-filters="sRGB"><feColorMatrix id="matrix" type="matrix"/></filter></svg>
-<script>$('reset').click()</script>
+<script>initLooks();$('reset').click()</script>
 <p id="disclaimer">預覽為教學模擬，數值不等同 LrC 的 RAW 處理結果。</p></html>
