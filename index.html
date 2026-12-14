@@ -4,8 +4,30 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1040px;background:#f3f4f6;color:#202429;font:16px/1.7 "Microsoft JhengHei",sans-serif;padding:4vw}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}b,small{letter-spacing:2px}h1{font-size:clamp(32px,5vw,56px);margin:24px 0 0;letter-spacing:2px}p{margin:8px 0 22px}button,textarea{font:inherit;padding:10px 16px;border:1px solid #c9ced5;background:white;border-radius:10px;color:inherit}button{cursor:pointer}button:hover{border-color:#4360c4}button[aria-pressed=true],#done{background:#202429;color:white}nav button{flex:auto}article{background:white;padding:clamp(18px,4vw,44px);border-radius:20px;margin:18px 0;box-shadow:0 6px 26px #20305009}aside{background:#202429;color:white;border-radius:16px;padding:22px;margin:18px 0}aside button{color:#202429}textarea{width:100%;margin:10px 0;resize:vertical}li{padding:7px}h2{margin:12px 0}#bar{height:6px;background:#d6dbe2;margin:14px 0}#fill{height:100%;background:#4262bb}#tag,#state{color:#3856a3}#photos button{padding:7px 10px}#result{margin:12px 0 0;color:#cddaff}
 </style>
-<header><b>◐　LrC　/　暗房日課</b><span id="count"></span></header><div id="bar"><div id="fill"></div></div>
-<h1>五週，練出自己的色調。</h1><p>每週 5 張照片，從看懂明暗開始。每次留 60 分鐘，打開 Lightroom Classic 跟著做。</p>
+<style>
+:root{color-scheme:dark;--line:#373b40;--muted:#b4bcc6}
+body{background:#101113;color:#f0f2f6;max-width:1240px;padding:24px clamp(16px,4vw,50px);font-size:15px}
+body>header{padding-bottom:16px;border-bottom:1px solid var(--line)}
+a{color:#cad6e5;text-underline-offset:5px}h1{font-size:clamp(28px,4vw,44px);margin:20px 0 0;letter-spacing:1px}
+h2{font-size:20px}p,#state,#source,body>footer{color:var(--muted)}
+#count,small,#tag,output{color:#c0d9fa;font-size:14px}
+button,textarea,aside button{background:#23262b;color:#e8ecf1;border:1px solid #41464f;border-radius:8px;font-size:14px;padding:8px 14px}
+button:hover,button:focus-visible{border-color:#b4d4fc;background:#343c46}
+button[aria-pressed=true],#done,#pick{background:linear-gradient(135deg,#f5f7fc,#a7b4c7);color:#10151c;border-color:#cad6e5;font-weight:bold}
+#looks button{font-size:15px;letter-spacing:1px}
+#looks canvas{aspect-ratio:3.5}
+#atlas h2{margin:0 0 10px}
+#recipe,#source,#disclaimer{font-size:14px;margin:9px 0}
+.lab,article,aside{background:#1a1c20;border:1px solid var(--line);padding:clamp(14px,2vw,24px);border-radius:15px}
+.lab{margin:12px 0 40px;gap:26px}
+.lab>div{min-width:0}#tip{min-height:70px;color:#c7d2e1}
+#controls label{border-top:1px solid var(--line);padding-top:9px}
+input[type=range]{accent-color:#c2d9f5;cursor:pointer}
+#bar{height:4px;background:#393e46}#fill{background:#bad6ff}
+#weeks{margin-top:20px}#daily{scroll-margin-top:16px}
+@media(max-width:560px){#looks canvas{aspect-ratio:2.6}.lab{gap:10px}button,#photos button{padding:8px}body>header b{font-size:14px}}
+</style>
+<body><header><b>◐　暗房日課　/　LrC</b><a href="#daily">五週練習 ↓</a></header><h1>從一張照片，練習調色。</h1><p>第一次來？先選「日系清透」，再點「看原圖」，比較天空和白牆的變化。</p>
 <style>
 .lab{display:grid;grid-template-columns:1.65fr 1fr;gap:22px;margin:20px 0}
 #preview{width:100%;display:block;background:#17191d;aspect-ratio:1.6;object-fit:contain}
@@ -24,9 +46,10 @@ input[type=range]{width:100%;margin:6px 0 10px;accent-color:#6686bd}
 <header><button id="pick">＋ 選自己的照片</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" id="file">
 <button id="before">看原圖</button><button id="reset">歸零</button></header>
 <p id="source">示範插畫 · 海岸線　可選 JPG、PNG 或 WebP，照片只在本機預覽。</p></div>
-<div><b>調色參數教學</b><p id="tip" aria-live="polite"></p><div id="controls"></div></div>
+<div><b>調色參數教學</b><p id="tip" aria-live="polite"></p><div id="controls"></div><p id="disclaimer">教學模擬 · 數值與 LrC 的 RAW 處理結果會有差異。</p></div>
 </section>
-<nav id="weeks"></nav>
+<header id="daily"><h2>五週練習</h2><span id="count"></span></header><div id="bar"><div id="fill"></div></div>
+<p>每週 5 張，每次 60 分鐘。打開 Lightroom Classic，跟著語音做一次。</p><nav id="weeks"></nav>
 <article><header><small id="tag"></small><button id="voice">▶ 聽練習</button></header>
 <h2 id="title"></h2><p id="goal"></p><nav id="photos"></nav>
 <ol id="steps"></ol>
@@ -129,7 +152,7 @@ const styles=[
 function thumbs(){
 styles.forEach(([name,v,info],i)=>{
 let b=$('looks').children[i],mini=b.querySelector('canvas')
-mini.getContext('2d').drawImage(canvas,0,0,350,130)
+let scale=Math.max(350/canvas.width,130/canvas.height),w=canvas.width*scale,h=canvas.height*scale;mini.getContext('2d').drawImage(canvas,(350-w)/2,(130-h)/2,w,h)
 let [e,c,s,t]=v
 mini.style.filter='brightness('+2**(e/50)+') contrast('+(1+c/100)+') saturate('+(1+s/100)+') url(#tone'+i+') grayscale('+Number(i===2)+')'
 })
@@ -183,4 +206,4 @@ $('source').textContent=f.name+' · 僅在本機預覽，重新開啟後回到�
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="temp" color-interpolation-filters="sRGB"><feColorMatrix id="matrix" type="matrix"/></filter></svg>
 <script>initLooks();$('reset').click()</script>
-<p id="disclaimer">預覽為教學模擬，數值不等同 LrC 的 RAW 處理結果。</p></html>
+</body></html>
