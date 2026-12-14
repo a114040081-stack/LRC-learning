@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暗房日課 · LrC</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;background:#f3f4f6;color:#202429;font:16px/1.7 "Microsoft JhengHei",sans-serif;padding:4vw}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}b,small{letter-spacing:2px}h1{font-size:clamp(32px,5vw,56px);margin:24px 0 0;letter-spacing:2px}p{margin:8px 0 22px}button,textarea{font:inherit;padding:10px 16px;border:1px solid #c9ced5;background:white;border-radius:10px;color:inherit}button{cursor:pointer}button:hover{border-color:#4360c4}button[aria-pressed=true],#done{background:#202429;color:white}nav button{flex:auto}article{background:white;padding:clamp(18px,4vw,44px);border-radius:20px;margin:18px 0;box-shadow:0 6px 26px #20305009}aside{background:#202429;color:white;border-radius:16px;padding:22px;margin:18px 0}aside button{color:#202429}textarea{width:100%;margin:10px 0;resize:vertical}li{padding:7px}h2{margin:12px 0}#bar{height:6px;background:#d6dbe2;margin:14px 0}#fill{height:100%;background:#4262bb}#tag,#state{color:#3856a3}#photos button{padding:7px 10px}#result{margin:12px 0 0;color:#cddaff}
+</style>
+<header><b>◐　LrC　/　暗房日課</b><span id="count"></span></header><div id="bar"><div id="fill"></div></div>
+<h1>五週，練出自己的色調。</h1><p>每週 5 張照片，從看懂明暗開始。每次留 60 分鐘，打開 Lightroom Classic 跟著做。</p>
+<nav id="weeks"></nav>
+<article><header><small id="tag"></small><button id="voice">▶ 聽練習</button></header>
+<h2 id="title"></h2><p id="goal"></p><nav id="photos"></nav>
+<ol id="steps"></ol>
+<label for="note"><strong>這張照片，你看見什麼改變？</strong></label>
+<textarea rows="3" id="note" placeholder="例如：窗外原本一片白，降低亮部後看見雲的輪廓，但臉還是太暗。"></textarea>
+<footer><span id="state" role="status"></span><button id="done"></button></footer></article>
+<aside><small>GITHUB　/　隨堂一題</small><p id="question"></p><nav id="answers"></nav><p id="result" role="status"></p></aside>
+<footer>紀錄只存在目前瀏覽器，不會上傳照片。<button id="save">匯出練習筆記</button></footer>
+<script>
+const $=id=>document.getElementById(id)
+const cards=[
+['明暗','找回窗外的細節','選一張室內有窗的照片。進入「編輯相片」模組，打開右側「基本」面板。','看右上方的色階分佈圖，右端代表亮部。只把「亮部」往左拉，留意窗外和人臉各自的變化。','窗外有沒有出現紋理？如果仍然全白，記下來，亮部可能已經沒有細節。'],
+['日系','讓白色看起來輕透','找一張有白牆和人物的自然光照片，先觀察白牆偏黃還是偏藍。','在「基本」裡只調色溫，往左偏冷、往右偏暖。先找出白牆看起來自然的位置，再試稍微偏冷。','比較兩版的膚色，哪一版既有清爽感又保留臉上的暖色？'],
+['美式','試做暖色電影感','選一張傍晚逆光照，找到「色彩分級」面板。','只調亮部色輪，從中心往橘色移一小段。觀察陽光和皮膚的顏色。','把飽和度降低一半再比較。哪一版保留了夕陽感，又能分辨膚色和背景？'],
+['黑白','用灰階分開主角和背景','找一張綠葉前的人像，按 V 切換黑白，觀察臉和樹葉的亮度。','在黑白混合面板把綠色往左拉，觀察哪些區域變暗。','放大看葉子邊緣，確認主角更突出時，背景是否仍有紋理。'],
+['街拍','讓視線落在主角身上','找一張街景，記下第一眼看到的地方，再決定想讓觀眾看哪裡。','在「遮色片」新增線性漸層，從搶眼的畫面邊緣向內拖，稍微降低該區曝光。','縮小看全圖。視線落點變了嗎？檢查漸層邊界是否自然。']]
+const quiz=[
+['剛把 index.html 放進專案資料夾，Desktop 哪裡會先顯示它？','Changes','History','Changes 顯示還沒提交的修改。History 顯示已提交的版本。'],
+['按下 Commit 後，這個新版本先存在哪裡？','GitHub 網站','自己的電腦','Commit 先在本機留下版本。'],
+['要把本機已提交的版本送到 GitHub，按哪個？','Push origin','Fetch origin','Push 送出版本。Fetch 檢查並取回遠端資訊，不會把修改送出去。'],
+['網站有新版本，要把更新合進目前的本機分支呢？','Commit','Pull origin','Pull 把遠端更新帶進目前分支。'],
+['想試做新版又保留 main 的狀態，可以先做什麼？','建立分支','刪除 main','分支可以讓你分開試做，再透過 Pull Request 討論是否合併。']]
+let w=0,i=0,data={},ok=true
+try{data=JSON.parse(localStorage.getItem('lrcDiary1')||'{}')}catch{ok=false}
+const entry=()=>data[w*5+i]??={note:'',done:false}
+function persist(){try{localStorage.setItem('lrcDiary1',JSON.stringify(data));ok=true}catch{ok=false}
+$('state').textContent=ok?'已存到此瀏覽器':'無法儲存，請匯出筆記'}
+function buttons(id,list,active,action){$(id).replaceChildren(...list.map((s,n)=>{let b=document.createElement('button');b.textContent=s;b.setAttribute('aria-pressed',n===active);b.onclick=()=>action(n);return b}))}
+function stop(){window.speechSynthesis?.cancel();$('voice').textContent='▶ 聽練習'}
+function render(){
+stop()
+let c=cards[w],q=quiz[w],total=Object.values(data).filter(x=>x.done).length
+$('count').textContent=total===25?'完成五週練習！':total+' / 25 張完成'
+$('fill').style.width=total*4+'%'
+buttons('weeks',cards.map((a,n)=>'0'+(n+1)+'　'+a[0]),w,n=>{w=n;i=0;render()})
+buttons('photos',Array.from({length:5},(_,n)=>(data[w*5+n]?.done?'✓ ':'')+'第 '+(n+1)+' 張'),i,n=>{i=n;render()})
+$('tag').textContent='WEEK 0'+(w+1)+'　/　60 MIN'
+$('title').textContent=c[1]
+$('goal').textContent=['先照著做，記下你調了什麼。','換一張照片，先預測效果再動手。','試兩種強度，選一版並寫下原因。','換一種光線，看看同樣的做法是否適用。','先不看步驟自己做，再說明每一步的理由。'][i]
+$('steps').innerHTML=c.slice(2).map((s,n)=>'<li><strong>'+[10,35,15][n]+' 分鐘　</strong>'+s+'</li>').join('')
+$('note').value=entry().note
+$('state').textContent=ok?'第 '+(i+1)+' 張 · '+(entry().done?'已完成':'練習中'):'請匯出備份'
+$('done').textContent=entry().done?'取消完成':'✓ 完成這張'
+$('question').textContent=q[0];$('result').textContent=''
+buttons('answers',q.slice(1,3),-1,n=>$('result').textContent=(n===w%2?'答對了！':'再想一下。')+q[3])
+}
+$('note').oninput=e=>{entry().note=e.target.value;persist()}
+$('done').onclick=()=>{entry().done=!entry().done;persist();render()}
+$('voice').onclick=()=>{
+if(!window.speechSynthesis){$('voice').textContent='此瀏覽器不支援朗讀';return}
+if(speechSynthesis.speaking)return stop()
+let u=new SpeechSynthesisUtterance([cards[w][1],$('goal').textContent,...cards[w].slice(2)].join('。'))
+u.lang='zh-TW';u.rate=.9;u.onend=()=>$('voice').textContent='▶ 聽練習';u.onerror=()=>$('voice').textContent='朗讀失敗，請檢查中文語音'
+$('voice').textContent='■ 停止朗讀';speechSynthesis.speak(u)}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+cards.map((c,n)=>c[0]+'\n'+Array.from({length:5},(_,j)=>{let d=data[n*5+j];return (d?.done?'✓ ':'○ ')+(j+1)+' '+(d?.note||'')}).join('\n')).join('\n\n')],{type:'text/plain'}));a.download='暗房日課.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+render()
+</script></html>
