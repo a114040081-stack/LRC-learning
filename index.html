@@ -6,6 +6,23 @@
 </style>
 <header><b>◐　LrC　/　暗房日課</b><span id="count"></span></header><div id="bar"><div id="fill"></div></div>
 <h1>五週，練出自己的色調。</h1><p>每週 5 張照片，從看懂明暗開始。每次留 60 分鐘，打開 Lightroom Classic 跟著做。</p>
+<style>
+.lab{display:grid;grid-template-columns:1.65fr 1fr;gap:22px;margin:20px 0}
+#preview{width:100%;display:block;background:#17191d;aspect-ratio:1.6;object-fit:contain}
+.frame{overflow:hidden;border-radius:12px;margin-bottom:10px}
+#controls label{display:block;font-size:14px}
+output{float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:6px 0 10px;accent-color:#6686bd}
+#tip{font-size:14px;margin:10px 0}
+@media(max-width:760px){.lab{grid-template-columns:1fr}}
+</style>
+<section class="lab">
+<div><div class="frame"><canvas id="preview" width="1000" height="625"></canvas></div>
+<header><button id="pick">＋ 選自己的照片</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" id="file">
+<button id="before">看原圖</button><button id="reset">歸零</button></header>
+<p id="source">示範插畫 · 海岸線　可選 JPG、PNG 或 WebP，照片只在本機預覽。</p></div>
+<div><b>調色參數教學</b><p id="tip" aria-live="polite"></p><div id="controls"></div></div>
+</section>
 <nav id="weeks"></nav>
 <article><header><small id="tag"></small><button id="voice">▶ 聽練習</button></header>
 <h2 id="title"></h2><p id="goal"></p><nav id="photos"></nav>
@@ -63,4 +80,75 @@ u.lang='zh-TW';u.rate=.9;u.onend=()=>$('voice').textContent='▶ 聽練習';u.on
 $('voice').textContent='■ 停止朗讀';speechSynthesis.speak(u)}
 $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+cards.map((c,n)=>c[0]+'\n'+Array.from({length:5},(_,j)=>{let d=data[n*5+j];return (d?.done?'✓ ':'○ ')+(j+1)+' '+(d?.note||'')}).join('\n')).join('\n\n')],{type:'text/plain'}));a.download='暗房日課.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 render()
-</script></html>
+</script>
+<script>
+const canvas=$('preview'),ctx=canvas.getContext('2d')
+function coast(){
+const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+const poly=(c,...p)=>{ctx.fillStyle=c;ctx.beginPath();p.forEach(a=>ctx.lineTo(...a));ctx.fill()}
+const sky=ctx.createLinearGradient(0,0,0,370)
+sky.addColorStop(0,'#658fac');sky.addColorStop(1,'#ffcfac')
+rect(0,0,1000,375,sky)
+ctx.fillStyle='#fff1c6';ctx.beginPath();ctx.arc(697,228,65,0,7);ctx.fill()
+poly('#948e9a',[0,235],[175,258],[323,217],[570,326],[820,282],[1000,231],[1000,400],[0,400])
+poly('#526579',[0,202],[180,241],[470,360],[1000,322],[1000,390],[0,390])
+rect(0,360,1000,265,'#427882')
+let seed=4
+const rnd=()=> (seed=seed*16807%2147483647)/2147483647
+for(let n=0;n<1300;n++){
+let y=rnd()*265,x=rnd()*1000
+rect(x,y+360,rnd()*65,1+y/180,Math.abs(x-670)<rnd()*(80+y*.45)?'#ffc69e99':'#bed6c933')
+}
+poly('#203a40',[0,333],[250,354],[387,405],[472,502],[940,625],[0,625])
+poly('#485844',[0,324],[244,343],[400,414],[208,394],[0,463])
+poly('#f9e3be',[197,344],[211,178],[249,178],[265,348])
+poly('#ae7462',[231,345],[238,178],[249,178],[265,348])
+rect(201,153,59,37,'#233b47');rect(209,158,42,23,'#ffbf70')
+poly('#9b3926',[187,155],[230,121],[274,155])
+rect(190,188,82,9,'#162f39');rect(215,309,15,36,'#273a42')
+for(let y=221;y<300;y+=32)rect(222,y,8,15,'#3a5159')
+for(let x of [610,820,878]){
+ctx.beginPath();ctx.strokeStyle='#35424b';ctx.lineWidth=3
+let y=70+rnd()*90;ctx.moveTo(x,y);ctx.quadraticCurveTo(x+12,y,x+19,y+9);ctx.quadraticCurveTo(x+27,y,x+41,y-3);ctx.stroke()
+}
+}
+coast()
+const params=[
+['曝光','在 LrC 的「基本」面板往右拉，整張變亮。先試 +0.50，觀察燈塔白牆是否還有明暗層次。'],
+['對比','往右拉會加大明暗差距。試試 +30，再看暗處的岩石還分得開嗎？'],
+['飽和度','往左拉到 −100 會失去色彩。拉回 −20，看看海水還保留多少藍綠色。'],
+['色溫','在「基本」的白平衡區往右偏暖、往左偏冷。盯著白牆看，比觀察天空更容易判斷色偏。']]
+let mono=false,original=false
+const sliders=params.map(([name,tip],i)=>{
+let row=document.createElement('label')
+row.innerHTML=name+'<output></output><input aria-label="'+name+'" type="range" min="-100" max="100" value="0">'
+let s=row.querySelector('input')
+s.onfocus=()=> $('tip').textContent=tip
+s.oninput=()=>{s.onfocus();original=false;apply()}
+$('controls').append(row);return s
+})
+function apply(){
+let [e,c,s,t]=sliders.map((el,i)=>{
+let v=+el.value;el.previousElementSibling.value=(v>0?'+':'')+(i?v:(v/50).toFixed(2));return v
+})
+$('before').textContent=original?'回調整後':'看原圖'
+canvas.style.filter=original?'none':'brightness('+2**(e/50)+') contrast('+(1+c/100)+') saturate('+(1+s/100)+') url(#temp) grayscale('+Number(mono)+')'
+$('matrix').setAttribute('values',[1+t*.002,0,0,0,0,0,1,0,0,0,0,0,1-t*.002,0,0,0,0,0,1,0].join(' '))
+}
+function setValues(vals,bw=false){mono=bw;original=false;sliders.forEach((s,i)=>s.value=vals[i]);apply()}
+$('reset').onclick=()=>{setValues([0,0,0,0]);sliders[0].onfocus()}
+$('before').onclick=()=>{original=!original;apply()}
+$('pick').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+let f=e.target.files[0];if(!f)return
+try{
+let pic=await createImageBitmap(f),k=Math.min(1,1600/Math.max(pic.width,pic.height))
+canvas.width=Math.max(1,Math.round(pic.width*k));canvas.height=Math.max(1,Math.round(pic.height*k))
+ctx.drawImage(pic,0,0,canvas.width,canvas.height);pic.close()
+$('source').textContent=f.name+' · 僅在本機預覽，重新開啟後回到示範圖。'
+}catch{$('source').textContent='無法讀取，請改選 JPG 或 PNG。'}
+}
+</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="temp" color-interpolation-filters="sRGB"><feColorMatrix id="matrix" type="matrix"/></filter></svg>
+<script>$('reset').click()</script>
+<p id="disclaimer">預覽為教學模擬，數值不等同 LrC 的 RAW 處理結果。</p></html>
