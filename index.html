@@ -46,7 +46,16 @@ input[type=range]{width:100%;margin:6px 0 10px;accent-color:#6686bd}
 <header><button id="pick">＋ 選自己的照片</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" id="file">
 <button id="before">看原圖</button><button id="reset">歸零</button></header>
 <p id="source">示範插畫 · 海岸線　可選 JPG、PNG 或 WebP，照片只在本機預覽。</p></div>
-<div><b>調色參數教學</b><p id="tip" aria-live="polite"></p><div id="controls"></div><p id="disclaimer">教學模擬 · 數值與 LrC 的 RAW 處理結果會有差異。</p></div>
+<div>
+<section style="padding:14px;background:#101215;border-radius:12px;margin-bottom:18px;font-size:14px">
+<header><b>亮度直方圖</b><small id="mode"></small></header>
+<canvas id="graph" width="768" height="200" style="width:100%;height:105px;margin-top:8px" aria-label="由左到右從暗到亮，高度表示像素數量"></canvas>
+<header style="color:#c9d3df;font-size:12px"><span>黑 0</span><span>陰影</span><span>中間調</span><span>亮部</span><span>白 255</span></header>
+<p id="stats" style="margin:8px 0"></p>
+<details open><summary style="cursor:pointer;color:#c3dcff">一分鐘練習 · 怎麼讀山峰？</summary>
+<p style="margin:8px 0">越往右越亮，山峰越高，代表這個亮度的像素越多。按「歸零」，將曝光調到 +1.00，再按「看原圖」比較山峰的位置。</p>
+若右端堆高，看看燈塔白牆是否失去紋理。左端堆高時，檢查岩石暗處。夜景偏左很正常，不用把山峰硬拉到中央。</details></section>
+<b>調色參數教學</b><p id="tip" aria-live="polite"></p><div id="controls"></div><p id="disclaimer">教學模擬 · 數值與 LrC 的 RAW 處理結果會有差異。</p></div>
 </section>
 <header id="daily"><h2>五週練習</h2><span id="count"></span></header><div id="bar"><div id="fill"></div></div>
 <p>每週 5 張，每次 60 分鐘。打開 Lightroom Classic，跟著語音做一次。</p><nav id="weeks"></nav>
@@ -182,11 +191,40 @@ s.onfocus=()=> $('tip').textContent=tip
 s.oninput=()=>{s.onfocus();selectLook(-2);mono=false;original=false;apply()}
 $('controls').append(row);return s
 })
+let pixels
+function histogram(e,c,s,t){
+ if(!pixels)pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data
+ if(original)e=c=s=t=0
+ const bins=new Uint32Array(256),gain=2**(e/50),sat=1+s/100
+ const clip=v=>Math.min(255,Math.max(0,v))
+ const lut=Array.from({length:256},(_,i)=>clip((clip(i*gain)-127.5)*(1+c/100)+127.5))
+ let total=0
+ for(let j=0;j<pixels.length;j+=4){
+  if(!pixels[j+3])continue
+  const r=lut[pixels[j]],g=lut[pixels[j+1]],b=lut[pixels[j+2]]
+  const y=.213*r+.715*g+.072*b
+  const R=clip(clip(y+(r-y)*sat)*(1+t*.002))
+  const G=clip(y+(g-y)*sat),B=clip(clip(y+(b-y)*sat)*(1-t*.002))
+  bins[Math.round(.2126*R+.7152*G+.0722*B)]++;total++
+ }
+ const pen=$('graph').getContext('2d'),peak=Math.max(1,...bins)
+ pen.clearRect(0,0,768,200)
+ for(let k=0;k<256;k++){
+  pen.fillStyle='rgb('+k+','+k+','+k+')';pen.fillRect(3*k,186,3,14)
+  if(k%64===0){pen.fillStyle='#39424d';pen.fillRect(3*k,0,2,182)}
+  pen.fillStyle=k===0||k===255?'#ffc078':'#b6d8ff'
+  if(bins[k])pen.fillRect(k*3,182,3,-Math.max(2,180*bins[k]/peak))
+ }
+ const pct=n=>(100*n/Math.max(1,total)).toFixed(1)+'%'
+ $('mode').textContent=original?'原圖':'調整後'
+ $('stats').textContent=total?'預估亮度 0 占 '+pct(bins[0])+'　亮度 255 占 '+pct(bins[255]):'沒有可分析的像素'
+}
 function apply(){
 let [e,c,s,t]=sliders.map((el,i)=>{
 let v=+el.value;el.previousElementSibling.value=(v>0?'+':'')+(i?v:(v/50).toFixed(2));return v
 })
 $('before').textContent=original?'回調整後':'看原圖'
+histogram(e,c,s,t)
 canvas.style.filter=original?'none':'brightness('+2**(e/50)+') contrast('+(1+c/100)+') saturate('+(1+s/100)+') url(#temp) grayscale('+Number(mono)+')'
 $('matrix').setAttribute('values',[1+t*.002,0,0,0,0,0,1,0,0,0,0,0,1-t*.002,0,0,0,0,0,1,0].join(' '))
 }
@@ -199,7 +237,7 @@ let f=e.target.files[0];if(!f)return
 try{
 let pic=await createImageBitmap(f),k=Math.min(1,1600/Math.max(pic.width,pic.height))
 canvas.width=Math.max(1,Math.round(pic.width*k));canvas.height=Math.max(1,Math.round(pic.height*k))
-ctx.drawImage(pic,0,0,canvas.width,canvas.height);pic.close();thumbs()
+ctx.drawImage(pic,0,0,canvas.width,canvas.height);pic.close();thumbs();pixels=null;apply()
 $('source').textContent=f.name+' · 僅在本機預覽，重新開啟後回到示範圖。'
 }catch{$('source').textContent='無法讀取，請改選 JPG 或 PNG。'}
 }
